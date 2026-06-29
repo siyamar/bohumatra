@@ -52,7 +52,7 @@ app.use('/api/invoices',     invoiceRoutes);
 app.use('/api/maintenance',  maintenanceRoutes);
 
 // Health check
-app.get('/api/health', (req, res) => res.json({ success: true, message: 'Eon System API is running 🚀', env: process.env.NODE_ENV }));
+app.get('/api/health', (req, res) => res.json({ success: true, message: 'Bohumatra API is running 🚀', env: process.env.NODE_ENV }));
 
 // 404 handler
 app.use((req, res) => res.status(404).json({ success: false, message: `Route ${req.method} ${req.path} not found` }));
@@ -71,7 +71,7 @@ const start = async () => {
     console.log('✅  Database synced');
 
     app.listen(PORT, () => {
-      console.log(`\n🚀  Eon System server running on http://localhost:${PORT}`);
+      console.log(`\n🚀  Bohumatra server running on http://localhost:${PORT}`);
       console.log(`📋  Health check → http://localhost:${PORT}/api/health`);
       console.log(`🔑  Auth         → POST http://localhost:${PORT}/api/auth/login\n`);
     });

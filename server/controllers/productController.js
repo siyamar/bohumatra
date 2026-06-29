@@ -1,4 +1,4 @@
-const { Product, Category, Supplier } = require('../models');
+const { Product, Category, Supplier, Transaction } = require('../models');
 const { success, created, notFound, badRequest } = require('../utils/response');
 const path = require('path');
 
@@ -6,6 +6,7 @@ const path = require('path');
 const getAll = async (req, res, next) => {
   try {
     const products = await Product.findAll({
+      where: { active: true },
       include: [
         { model: Category, as: 'category', attributes: ['id', 'name'] },
         { model: Supplier, as: 'supplier', attributes: ['id', 'name'] },
@@ -37,6 +38,21 @@ const create = async (req, res, next) => {
     if (!name || !sku) return badRequest(res, 'name and sku are required');
     const image_url = req.file ? `/uploads/${req.file.filename}` : null;
     const product = await Product.create({ name, sku, category_id, supplier_id, price, cost_price, stock_qty, low_stock_threshold, unit, description, featured, image_url });
+    
+    const initialQty = parseInt(stock_qty) || 0;
+    const cost = parseFloat(cost_price) || 0;
+    if (initialQty > 0 && cost > 0) {
+      const totalCost = initialQty * cost;
+      await Transaction.create({
+        type: 'expense',
+        amount: totalCost,
+        category: 'Purchase',
+        description: `Purchased initial stock for ${name} (${initialQty} ${unit || 'pieces'} at ৳${cost})`,
+        reference: sku,
+        created_by: req.user ? req.user.id : null
+      });
+    }
+
     return created(res, product);
   } catch (err) { next(err); }
 };
@@ -58,8 +74,8 @@ const remove = async (req, res, next) => {
   try {
     const product = await Product.findByPk(req.params.id);
     if (!product) return notFound(res, 'Product not found');
-    await product.update({ active: false });
-    return success(res, {}, 'Product deactivated');
+    await product.destroy();
+    return success(res, {}, 'Product deleted');
   } catch (err) { next(err); }
 };
 
