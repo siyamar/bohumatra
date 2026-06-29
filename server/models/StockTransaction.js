@@ -10,6 +10,7 @@ const StockTransaction = sequelize.define(
   {
     id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
     product_id: { type: DataTypes.INTEGER, allowNull: false },
+    outlet_id: { type: DataTypes.INTEGER, allowNull: true },
     type: { type: DataTypes.ENUM('in', 'out'), allowNull: false },
     qty: { type: DataTypes.INTEGER, allowNull: false },
     reason: {

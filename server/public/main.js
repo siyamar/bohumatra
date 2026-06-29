@@ -132,8 +132,13 @@
         document.getElementById('editProductSku').value = product.sku;
         document.getElementById('editProductCost').value = product.cost_price;
         document.getElementById('editProductPrice').value = product.price;
-        document.getElementById('editProductStock').value = product.stock_qty;
         document.getElementById('editProductUnit').value = product.unit;
+        
+        const catSelect = document.getElementById('editProductCategory');
+        if (catSelect) {
+          catSelect.value = product.category_id || '';
+        }
+        
         openModal('editProductModal');
       }
     }
@@ -145,6 +150,9 @@
       const data = Object.fromEntries(formData.entries());
       const id = data.id;
       delete data.id;
+      if (data.category_id === "") {
+        data.category_id = null;
+      }
 
       try {
         const response = await fetch(`/api/products/${id}`, {
@@ -269,6 +277,9 @@
       const form = e.target;
       const formData = new FormData(form);
       const data = Object.fromEntries(formData.entries());
+      if (data.category_id === "") {
+        data.category_id = null;
+      }
 
       try {
         const response = await fetch(endpoint, {
@@ -296,6 +307,8 @@
 
     let currentProducts = [];
     let currentCustomers = [];
+    let currentOutlets = [];
+
     // Load Data and Update Lists
     async function loadAllDashboardData() {
       // 1. Fetch Lists in Parallel
@@ -310,6 +323,9 @@
       const deliveries = await apiFetch('/api/deliveries') || [];
       const maintenance = await apiFetch('/api/maintenance') || [];
       const transactions = await apiFetch('/api/transactions') || [];
+      const outlets = await apiFetch('/api/outlets') || [];
+      currentOutlets = outlets;
+      const allStocks = await apiFetch('/api/stocks') || [];
 
       // 2. Set Overview Counters
       document.getElementById('stat-products').innerText = products.length;
@@ -328,21 +344,39 @@
       renderMaintenance(maintenance);
       renderTransactions(transactions);
       renderAccountsTab(transactions);
+      renderOutlets(outlets);
 
-      // Low Stock Logic
-      const lowStock = products.filter(p => p.stock_qty <= p.low_stock_threshold);
+      populateCategoryDropdowns(categories);
+      populateOutletSelectors(outlets);
+      loadStocksForSelectedOutlet();
+
+      // Low Stock Logic (from all outlet stocks)
+      const lowStock = allStocks.filter(s => s.product && s.stock_qty <= s.product.low_stock_threshold);
       const lowStockBody = document.getElementById('low-stock-body');
       if (lowStock.length > 0) {
-        lowStockBody.innerHTML = lowStock.map(p => `
+        lowStockBody.innerHTML = lowStock.map(s => `
           <tr>
-            <td>${p.name}</td>
-            <td><code>${p.sku}</code></td>
-            <td style="color: var(--danger); font-weight:600;">${p.stock_qty} / ${p.low_stock_threshold}</td>
+            <td style="font-weight: 600;">${s.product.name} (${s.outlet ? s.outlet.name : 'Unknown'})</td>
+            <td><code>${s.product.sku}</code></td>
+            <td style="color: var(--danger); font-weight:600;">${s.stock_qty} / ${s.product.low_stock_threshold}</td>
           </tr>
         `).join('');
       } else {
         lowStockBody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted);">All stock levels normal</td></tr>`;
       }
+    }
+
+    function populateCategoryDropdowns(categories) {
+      const addSelect = document.getElementById('addProductCategory');
+      const editSelect = document.getElementById('editProductCategory');
+      
+      const optionsHtml = `
+        <option value="">Select Category</option>
+        ${categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+      `;
+      
+      if (addSelect) addSelect.innerHTML = optionsHtml;
+      if (editSelect) editSelect.innerHTML = optionsHtml;
     }
 
     function renderProducts(products) {
@@ -358,11 +392,12 @@
           <td>${p.category ? p.category.name : '<span style="color:var(--text-muted);">None</span>'}</td>
           <td>৳ ${parseFloat(p.cost_price).toFixed(2)}</td>
           <td>৳ ${parseFloat(p.price).toFixed(2)}</td>
-          <td style="${p.stock_qty <= p.low_stock_threshold ? 'color: var(--danger); font-weight: 600;' : ''}">${p.stock_qty}</td>
           <td>${p.unit}</td>
-          <td>
-            <button class="btn-primary-sm" style="padding: 6px 12px; font-size: 12px;" onclick="openEditProductModal(${p.id})">Edit</button>
-            <button class="btn-secondary" style="padding: 6px 12px; font-size: 12px; background: rgba(239, 68, 68, 0.1); border-color: var(--danger); color: var(--danger); margin-left: 5px;" onclick="deleteProduct(${p.id})">Delete</button>
+          <td style="white-space: nowrap;">
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <button class="btn-primary-sm" style="padding: 6px 12px; font-size: 12px;" onclick="openEditProductModal(${p.id})">Edit</button>
+              <button class="btn-secondary" style="padding: 6px 12px; font-size: 12px; background: rgba(239, 68, 68, 0.1); border-color: var(--danger); color: var(--danger);" onclick="deleteProduct(${p.id})">Delete</button>
+            </div>
           </td>
         </tr>
       `).join('');
@@ -552,6 +587,137 @@
         `;
       }).join('');
     }
+
+    function renderOutlets(outlets) {
+      const tbody = document.getElementById('outlets-table-body');
+      if (!tbody) return;
+      if (outlets.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted);">No outlets created yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = outlets.map(o => `
+        <tr>
+          <td style="font-weight: 600;">${o.name}</td>
+          <td>${o.location || '-'}</td>
+          <td>${o.phone || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function populateOutletSelectors(outlets) {
+      const filterSelect = document.getElementById('stockOutletFilter');
+      const adjustOutletSelect = document.getElementById('adjustStockOutlet');
+
+      if (outlets.length === 0) {
+        if (filterSelect) filterSelect.innerHTML = `<option value="">No Outlets Available</option>`;
+        if (adjustOutletSelect) adjustOutletSelect.innerHTML = `<option value="">No Outlets Available</option>`;
+        return;
+      }
+
+      // Populate filter selector if empty or changed
+      if (filterSelect) {
+        const currentVal = filterSelect.value;
+        filterSelect.innerHTML = outlets.map(o => `<option value="${o.id}">${o.name}</option>`).join('');
+        if (currentVal && outlets.some(o => o.id == currentVal)) {
+          filterSelect.value = currentVal;
+        } else {
+          filterSelect.value = outlets[0].id;
+        }
+      }
+
+      // Populate adjust select
+      if (adjustOutletSelect) {
+        adjustOutletSelect.innerHTML = outlets.map(o => `<option value="${o.id}">${o.name}</option>`).join('');
+      }
+    }
+
+    async function loadStocksForSelectedOutlet() {
+      const filterSelect = document.getElementById('stockOutletFilter');
+      if (!filterSelect) return;
+      const outletId = filterSelect.value;
+      if (!outletId) return;
+
+      const stocks = await apiFetch(`/api/stocks?outlet_id=${outletId}`) || [];
+      renderStocks(stocks);
+    }
+
+    function renderStocks(stocks) {
+      const tbody = document.getElementById('stocks-table-body');
+      if (!tbody) return;
+      if (stocks.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No stock mapping found.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = stocks.map(s => `
+        <tr>
+          <td style="font-weight: 600;">${s.product ? s.product.name : 'Unknown Product'}</td>
+          <td><code>${s.product ? s.product.sku : '-'}</code></td>
+          <td>${s.product && s.product.category ? s.product.category.name : '<span style="color:var(--text-muted);">None</span>'}</td>
+          <td style="${s.product && s.stock_qty <= s.product.low_stock_threshold ? 'color: var(--danger); font-weight: 600;' : ''}">${s.stock_qty}</td>
+          <td>${s.product ? s.product.unit : 'piece'}</td>
+          <td>${s.outlet ? s.outlet.name : '-'}</td>
+          <td>
+            <button class="btn-primary-sm" style="padding: 6px 12px; font-size: 12px;" onclick="openAdjustStockModal(${s.product_id}, ${s.outlet_id})">Adjust</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openAdjustStockModal(productId = '', outletId = '') {
+      const prodSelect = document.getElementById('adjustStockProduct');
+      const outSelect = document.getElementById('adjustStockOutlet');
+
+      if (prodSelect) {
+        prodSelect.innerHTML = currentProducts.map(p => `<option value="${p.id}">${p.name} (${p.sku})</option>`).join('');
+        if (productId) prodSelect.value = productId;
+      }
+
+      if (outSelect) {
+        outSelect.innerHTML = currentOutlets.map(o => `<option value="${o.id}">${o.name}</option>`).join('');
+        if (outletId) outSelect.value = outletId;
+        else {
+          const filterSelect = document.getElementById('stockOutletFilter');
+          if (filterSelect) outSelect.value = filterSelect.value;
+        }
+      }
+
+      openModal('adjustStockModal');
+    }
+
+    async function submitStockAdjustmentForm(e) {
+      e.preventDefault();
+      const form = e.target;
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData.entries());
+
+      try {
+        const response = await fetch('/api/stocks/adjust', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${JWT_TOKEN}`
+          },
+          body: JSON.stringify(data)
+        });
+
+        const resData = await response.json();
+        if (resData.success) {
+          showToast('Stock adjusted successfully!');
+          closeModal('adjustStockModal');
+          form.reset();
+          loadAllDashboardData();
+        } else {
+          showToast(resData.message || 'Error adjusting stock', true);
+        }
+      } catch (err) {
+        showToast('Network request failed', true);
+      }
+    }
+
+    // Bind to window to ensure HTML onClick/onSubmit can call them
+    window.loadStocksForSelectedOutlet = loadStocksForSelectedOutlet;
+    window.openAdjustStockModal = openAdjustStockModal;
+    window.submitStockAdjustmentForm = submitStockAdjustmentForm;
 
     // Auto trigger session validation
     verifySession();

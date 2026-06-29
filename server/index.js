@@ -20,6 +20,8 @@ const deliveryRoutes     = require('./routes/deliveries');
 const transactionRoutes  = require('./routes/transactions');
 const invoiceRoutes      = require('./routes/invoices');
 const maintenanceRoutes  = require('./routes/maintenance');
+const outletRoutes       = require('./routes/outlets');
+const stockRoutes        = require('./routes/stocks');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -50,6 +52,8 @@ app.use('/api/deliveries',   deliveryRoutes);
 app.use('/api/transactions', transactionRoutes);
 app.use('/api/invoices',     invoiceRoutes);
 app.use('/api/maintenance',  maintenanceRoutes);
+app.use('/api/outlets',      outletRoutes);
+app.use('/api/stocks',       stockRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => res.json({ success: true, message: 'Bohumatra API is running 🚀', env: process.env.NODE_ENV }));

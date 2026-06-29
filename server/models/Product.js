@@ -11,7 +11,6 @@ const Product = sequelize.define(
     supplier_id: { type: DataTypes.INTEGER, allowNull: true },
     price: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
     cost_price: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
-    stock_qty: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     low_stock_threshold: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 5 },
     unit: { type: DataTypes.STRING(30), allowNull: false, defaultValue: 'piece' },
     description: { type: DataTypes.TEXT, allowNull: true },

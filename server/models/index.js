@@ -9,6 +9,9 @@ const Delivery = require('./Delivery');
 const MaintenanceRequest = require('./MaintenanceRequest');
 const Transaction = require('./Transaction');
 const Invoice = require('./Invoice');
+const Outlet = require('./Outlet');
+const ProductStock = require('./ProductStock');
+
 
 /* ---------------- Associations ---------------- */
 
@@ -22,6 +25,15 @@ Supplier.hasMany(Product, { foreignKey: 'supplier_id', as: 'products' });
 StockTransaction.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
 Product.hasMany(StockTransaction, { foreignKey: 'product_id', as: 'stockTransactions' });
 StockTransaction.belongsTo(User, { foreignKey: 'created_by', as: 'user' });
+StockTransaction.belongsTo(Outlet, { foreignKey: 'outlet_id', as: 'outlet' });
+
+// Outlets and Stocks associations
+Product.belongsToMany(Outlet, { through: ProductStock, foreignKey: 'product_id', as: 'outlets' });
+Outlet.belongsToMany(Product, { through: ProductStock, foreignKey: 'outlet_id', as: 'products' });
+ProductStock.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+ProductStock.belongsTo(Outlet, { foreignKey: 'outlet_id', as: 'outlet' });
+Product.hasMany(ProductStock, { foreignKey: 'product_id', as: 'stocks' });
+Outlet.hasMany(ProductStock, { foreignKey: 'outlet_id', as: 'stocks' });
 
 // Customers -> Deliveries / Invoices
 Customer.hasMany(Delivery, { foreignKey: 'customer_id', as: 'deliveries' });
@@ -52,4 +64,6 @@ module.exports = {
   MaintenanceRequest,
   Transaction,
   Invoice,
+  Outlet,
+  ProductStock,
 };

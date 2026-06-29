@@ -155,6 +155,15 @@
       transition: all var(--transition-speed);
     }
 
+    select.form-input {
+      cursor: pointer;
+    }
+
+    select.form-input option {
+      background-color: var(--bg-sidebar);
+      color: white;
+    }
+
     .form-input:focus {
       outline: none;
       border-color: var(--primary);
@@ -402,7 +411,7 @@
 
     /* Main Panel Content */
     .main-panel {
-      padding: 40px;
+      padding: 40px 20px;
       display: flex;
       flex-direction: column;
       gap: 30px;

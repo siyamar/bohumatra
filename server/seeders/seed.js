@@ -1,6 +1,6 @@
 const bcrypt = require('bcryptjs');
 const sequelize = require('../config/database');
-const { User, Category, Supplier, Product, Customer } = require('../models');
+const { User, Category, Supplier, Product, Customer, Outlet, ProductStock } = require('../models');
 
 const seed = async () => {
   try {
@@ -42,6 +42,11 @@ const seed = async () => {
 
     console.log('✅ Categories seeded.');
 
+    // Create Outlets
+    const outletDhaka = await Outlet.create({ name: 'Dhaka Main Outlet', location: 'Banani, Dhaka', phone: '01700000001' });
+    const outletChittagong = await Outlet.create({ name: 'Chittagong Branch', location: 'GEC Circle, Chittagong', phone: '01700000002' });
+    console.log('✅ Outlets seeded.');
+
     // Create Suppliers
     const supplierA = await Supplier.create({
       name: 'Bohumatra Tech Suppliers',
@@ -54,14 +59,13 @@ const seed = async () => {
     console.log('✅ Suppliers seeded.');
 
     // Create Products
-    await Product.create({
+    const prod1 = await Product.create({
       name: 'Office Chair Ergonomic',
       sku: 'CHAIR-ERG-001',
       category_id: catFurniture.id,
       supplier_id: supplierA.id,
       price: 12000.00,
       cost_price: 9500.00,
-      stock_qty: 15,
       low_stock_threshold: 3,
       unit: 'pcs',
       description: 'Ergonomic high-back office chair with lumbar support.',
@@ -69,14 +73,13 @@ const seed = async () => {
       active: true
     });
 
-    await Product.create({
+    const prod2 = await Product.create({
       name: 'USB-C Hub 8-in-1',
       sku: 'HUB-USBC-8IN1',
       category_id: catElectronics.id,
       supplier_id: supplierA.id,
       price: 3500.00,
       cost_price: 2200.00,
-      stock_qty: 50,
       low_stock_threshold: 10,
       unit: 'pcs',
       description: 'Multi-port USB-C adapter with HDMI, ethernet, and USB-A.',
@@ -84,7 +87,13 @@ const seed = async () => {
       active: true
     });
 
-    console.log('✅ Products seeded.');
+    // Seed stock mappings
+    await ProductStock.create({ product_id: prod1.id, outlet_id: outletDhaka.id, stock_qty: 10 });
+    await ProductStock.create({ product_id: prod1.id, outlet_id: outletChittagong.id, stock_qty: 5 });
+    await ProductStock.create({ product_id: prod2.id, outlet_id: outletDhaka.id, stock_qty: 30 });
+    await ProductStock.create({ product_id: prod2.id, outlet_id: outletChittagong.id, stock_qty: 20 });
+
+    console.log('✅ Products & Stock mappings seeded.');
 
     // Create Customers
     await Customer.create({
